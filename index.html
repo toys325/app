@@ -282,12 +282,44 @@
             id="bc-search-input"
             type="text"
             placeholder="Masukkan SKU atau barcode untuk dimuat..."
-            class="flex-1 px-4 py-2.5 rounded-full bg-ivory border border-beige text-sm focus:outline-none focus:border-burgundy"
+            class="flex-1 min-w-0 px-4 py-2.5 rounded-full bg-ivory border border-beige text-sm focus:outline-none focus:border-burgundy"
           />
-          <button type="submit" class="px-5 py-2.5 rounded-full bg-ink text-cream text-sm font-semibold">Muat</button>
+          <button type="submit" class="px-4 py-2.5 rounded-full bg-ink text-cream text-sm font-semibold shrink-0">Muat</button>
+          <button type="button" id="btn-bc-scan" class="px-4 py-2.5 rounded-full bg-burgundy text-cream text-sm font-semibold hover:bg-muted-red transition flex items-center gap-1.5 shrink-0">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span>Scan</span>
+          </button>
         </form>
       </div>
 
+      <!-- Panel Mandiri: Koleksi Barcode Hasil Scan -->
+      <div id="bc-scan-collection" class="hidden card-editorial p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-burgundy font-semibold">Scan Mandiri</p>
+            <h3 class="font-display font-bold text-base text-ink">
+              Koleksi Barcode (<span id="bc-col-count" class="tabular-nums">0</span> SKU)
+            </h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-bc-col-mode" class="px-3 py-1.5 rounded-full bg-ivory border border-beige text-xs font-semibold text-ink hover:border-burgundy">
+              Tampil: Barcode Scan
+            </button>
+            <button type="button" id="btn-bc-col-scan-more" class="px-3.5 py-1.5 rounded-full bg-burgundy text-cream text-xs font-semibold hover:bg-muted-red flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i> Scan Lagi
+            </button>
+            <button type="button" id="btn-bc-col-print" class="px-3.5 py-1.5 rounded-full bg-ink text-cream text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Semua
+            </button>
+            <button type="button" id="btn-bc-col-clear" class="px-3 py-1.5 rounded-full bg-ivory border border-beige text-xs font-semibold text-warmgray hover:text-burgundy">
+              Bersihkan
+            </button>
+          </div>
+        </div>
+
+        <div id="bc-col-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+      
       <!-- Mode 1: Quick Show -->
       <div id="bc-quick-panel" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="card-editorial p-5 space-y-4">
@@ -507,5 +539,31 @@
   <script src="./config.js"></script>
   <script src="./db.js"></script>
   <script src="./app.js"></script>
+  <!-- Modal Kamera Khusus Scan Mandiri Tab Cetak -->
+  <div id="bc-scanner-modal" class="hidden fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-editorial w-full max-w-md p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-display font-bold text-base text-ink">Scan Kumpulkan SKU</h3>
+          <p id="bc-scan-counter" class="text-[11px] text-burgundy font-semibold tabular-nums">0 SKU terkumpul</p>
+        </div>
+        <button type="button" id="btn-close-bc-scanner" class="w-8 h-8 rounded-full bg-beige flex items-center justify-center text-ink">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="bc-qr-reader" class="w-full rounded-2xl overflow-hidden bg-black min-h-[250px]"></div>
+
+      <div id="bc-scan-feedback" class="px-3.5 py-2 rounded-xl bg-ivory border border-beige text-xs text-warmgray text-center truncate">
+        Arahkan kamera ke barcode barang satu per satu...
+      </div>
+
+      <button type="button" id="btn-finish-bc-scanner" class="w-full py-2.5 rounded-full bg-burgundy text-cream text-sm font-semibold hover:bg-muted-red transition">
+        Selesai &amp; Tampilkan Barcode
+      </button>
+    </div>
+  </div>
+
+  <script src="./barcode-scan.js"></script>
 </body>
 </html>

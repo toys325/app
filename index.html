@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#850800" />
+  <title>Katalog Master</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            burgundy: "#850800",
+            "muted-red": "#A34A42",
+            ivory: "#F5EEE7",
+            beige: "#E8DED5",
+            cream: "#FFF9F3",
+            ink: "#171515",
+            warmgray: "#82766F",
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', "sans-serif"],
+            sans: ['"Inter"', "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Library Produksi via CDN -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    body {
+      background-color: #F5EEE7;
+      color: #171515;
+      font-family: "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card-editorial {
+      background: #FFF9F3;
+      border: 1px solid #E8DED5;
+      border-radius: 20px;
+      box-shadow: 0 8px 24px -12px rgba(23, 21, 21, 0.08);
+    }
+    /* Aturan khusus saat mencetak label */
+    #print-sheet { display: none; }
+    @media print {
+      body > *:not(#print-sheet) { display: none !important; }
+      body { background: #FFFFFF !important; margin: 0; padding: 0; }
+      #print-sheet { display: block !important; width: 100%; background: #FFFFFF; }
+      #print-sheet.mode-a4 .print-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        padding: 10mm;
+      }
+      #print-sheet.mode-a4 .print-label {
+        border: 1px dashed #d4d4d4;
+        padding: 8px;
+        text-align: center;
+        break-inside: avoid;
+      }
+      #print-sheet.mode-thermal .print-grid {
+        display: block;
+      }
+      #print-sheet.mode-thermal .print-label {
+        width: 50mm;
+        min-height: 30mm;
+        padding: 2mm;
+        text-align: center;
+        page-break-after: always;
+        break-after: page;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10">
+
+  <!-- Top Navigation (Desktop & Mobile Header) -->
+  <header class="sticky top-0 z-30 bg-ivory/90 backdrop-blur-md border-b border-beige">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-full bg-burgundy text-cream flex items-center justify-center shadow-sm">
+          <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 id="app-title" class="font-display font-bold text-base leading-tight text-ink">Katalog Master</h1>
+          <p id="master-badge" class="text-[11px] text-warmgray tabular-nums">Memuat database...</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-beige/70 p-1 rounded-full">
+        <button data-nav="scan" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Scan &amp; Cari</button>
+        <button data-nav="barcode" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Cetak Barcode</button>
+        <button data-nav="saved" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Tersimpan</button>
+        <button data-nav="master" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Update Master</button>
+      </nav>
+
+      <!-- Status Online / Offline -->
+      <div id="net-pill" class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-beige bg-cream text-ink">
+        <span id="net-dot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span id="net-text">Online</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Offline Otomatis -->
+  <div id="offline-banner" class="hidden bg-burgundy text-cream text-xs py-2 px-4 text-center">
+    Mode Offline aktif — hasil otomatis menampilkan Tab Data Master dari penyimpanan perangkat.
+  </div>
+
+  <!-- Main Container -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- ==================== VIEW 1: SCAN & CARI ==================== -->
+    <section id="view-scan" class="view-section space-y-5">
+      <!-- Hero Search Card -->
+      <div class="card-editorial p-5 md:p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-2">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-warmgray font-semibold">Pencarian Cepat</p>
+            <h2 class="font-display font-bold text-xl md:text-2xl text-ink">Scan Barcode atau Cari SKU</h2>
+          </div>
+          <button id="btn-sync-quick" class="self-start md:self-auto text-xs font-medium text-burgundy hover:text-muted-red flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cek Master Terbaru
+          </button>
+        </div>
+
+        <form id="search-form" class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-warmgray absolute left-4 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="search-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Ketik barcode (termasuk 000...), SKU, atau nama produk..."
+              class="w-full pl-11 pr-10 py-3 rounded-full bg-ivory border border-beige text-sm text-ink placeholder:text-warmgray focus:outline-none focus:border-burgundy"
+            />
+            <button type="button" id="btn-clear-search" class="hidden absolute right-3.5 top-1/2 -translate-y-1/2 text-warmgray hover:text-ink">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 sm:flex-none px-6 py-3 rounded-full bg-ink text-cream text-sm font-semibold hover:opacity-90 transition">
+              Cari
+            </button>
+            <button type="button" id="btn-open-scanner" class="flex-1 sm:flex-none px-5 py-3 rounded-full bg-burgundy text-cream text-sm font-semibold hover:bg-muted-red transition flex items-center justify-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4"></i> Scan
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Area Hasil Produk Utama (Dual-Tab Online vs Offline) -->
+      <div id="product-detail-wrap" class="hidden card-editorial p-5 md:p-6 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1.5">
+              <span id="res-sku" class="px-3 py-0.5 rounded-full bg-beige text-ink text-xs font-semibold tabular-nums"></span>
+              <span id="res-brand" class="px-3 py-0.5 rounded-full bg-ivory border border-beige text-warmgray text-xs font-medium"></span>
+            </div>
+            <h3 id="res-desc" class="font-display font-bold text-lg md:text-xl text-ink leading-snug"></h3>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-fav-toggle" title="Simpan ke Favorit" class="w-10 h-10 rounded-full border border-beige bg-ivory flex items-center justify-center text-warmgray hover:text-burgundy transition">
+              <i data-lucide="heart" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-goto-print" class="px-4 py-2.5 rounded-full bg-beige hover:bg-burgundy hover:text-cream text-ink text-xs font-semibold transition flex items-center gap-1.5">
+              <i data-lucide="barcode" class="w-4 h-4"></i> Cetak
+            </button>
+          </div>
+        </div>
+
+        <!-- Dual-Tab Switcher (Primer Online / Sekunder Offline) -->
+        <div class="bg-beige/70 p-1 rounded-full grid grid-cols-2 gap-1 max-w-md">
+          <button id="tab-res-online" class="py-2 px-4 rounded-full text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="globe" class="w-4 h-4"></i> Online (Ruparupa)
+          </button>
+          <button id="tab-res-offline" class="py-2 px-4 rounded-full text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="database" class="w-4 h-4"></i> Offline (Data Master)
+          </button>
+        </div>
+
+        <!-- Konten Tab Primer: Online Ruparupa -->
+        <div id="panel-res-online" class="space-y-4">
+          <div class="p-4 rounded-2xl bg-ivory border border-beige flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <p class="text-xs font-semibold uppercase tracking-wide text-warmgray">Tautan Pencarian Ruparupa</p>
+              <p id="res-price-preview" class="font-display font-extrabold text-2xl text-burgundy tabular-nums"></p>
+              <p class="text-xs text-warmgray">Harga referensi dari data master lokal. Buka Ruparupa untuk foto, promo, dan deskripsi lengkap.</p>
+            </div>
+            <div class="flex flex-col gap-2 shrink-0">
+              <a id="link-ruparupa-full" href="#" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-full bg-burgundy text-cream text-sm font-semibold hover:bg-muted-red transition text-center flex items-center justify-center gap-2">
+                Buka di Ruparupa <i data-lucide="external-link" class="w-4 h-4"></i>
+              </a>
+              <a id="link-ruparupa-sku" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-full bg-cream border border-beige text-ink text-xs font-semibold hover:border-burgundy transition text-center">
+                Cari via SKU Saja
+              </a>
+            </div>
+          </div>
+          <div id="online-offline-notice" class="hidden p-3.5 rounded-2xl bg-beige/60 text-xs text-ink flex items-center justify-between gap-2">
+            <span>Perangkat sedang offline. Tautan Ruparupa memerlukan koneksi internet.</span>
+            <button id="btn-retry-online" class="px-3 py-1 rounded-full bg-ink text-cream font-semibold shrink-0">Cek Sinyal</button>
+          </div>
+        </div>
+
+        <!-- Konten Tab Sekunder: Offline Data Master -->
+        <div id="panel-res-offline" class="hidden space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+              <p class="text-[11px] text-warmgray">Harga Master</p>
+              <p id="off-price" class="font-display font-bold text-lg text-burgundy tabular-nums mt-0.5"></p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+              <p class="text-[11px] text-warmgray">Kode SKU</p>
+              <p id="off-sku" class="font-display font-bold text-base text-ink tabular-nums mt-0.5"></p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+              <p class="text-[11px] text-warmgray">Brand</p>
+              <p id="off-brand" class="font-semibold text-sm text-ink mt-1 truncate"></p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+              <p class="text-[11px] text-warmgray">Dept / Kelas</p>
+              <p id="off-dept" class="font-semibold text-sm text-ink tabular-nums mt-1"></p>
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-ivory border border-beige space-y-2">
+            <p class="text-xs font-semibold text-warmgray">Seluruh Barcode Terdaftar (Klik untuk Cetak)</p>
+            <div id="off-barcodes" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daftar Hasil Pencarian Teks (Grid Responsif) -->
+      <div id="search-list-wrap" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-base text-ink">Hasil Pencarian Master</h3>
+          <span id="search-list-count" class="text-xs text-warmgray"></span>
+        </div>
+        <div id="search-list-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- Riwayat Scan Terakhir -->
+      <div id="history-wrap" class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-base text-ink">Riwayat Scan Terakhir</h3>
+          <button id="btn-clear-history" class="text-xs text-warmgray hover:text-burgundy">Hapus</button>
+        </div>
+        <div id="history-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: CETAK BARCODE ==================== -->
+    <section id="view-barcode" class="view-section hidden space-y-5">
+      <div class="card-editorial p-5 md:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-warmgray font-semibold">Studio Label Offline</p>
+            <h2 class="font-display font-bold text-xl text-ink">Cetak &amp; Tampilkan Barcode</h2>
+          </div>
+          <div class="bg-beige/70 p-1 rounded-full inline-flex gap-1 self-start">
+            <button id="mode-quick-btn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-burgundy text-cream">Tampil Layar</button>
+            <button id="mode-queue-btn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-warmgray">Antrean Cetak (<span id="queue-count">0</span>)</button>
+          </div>
+        </div>
+
+        <form id="bc-search-form" class="flex gap-2">
+          <input
+            id="bc-search-input"
+            type="text"
+            placeholder="Masukkan SKU atau barcode untuk dimuat..."
+            class="flex-1 px-4 py-2.5 rounded-full bg-ivory border border-beige text-sm focus:outline-none focus:border-burgundy"
+          />
+          <button type="submit" class="px-5 py-2.5 rounded-full bg-ink text-cream text-sm font-semibold">Muat</button>
+        </form>
+      </div>
+
+      <!-- Mode 1: Quick Show -->
+      <div id="bc-quick-panel" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="card-editorial p-5 space-y-4">
+          <div class="space-y-1">
+            <p id="bc-item-sku" class="text-xs font-semibold text-burgundy tabular-nums">Belum ada produk dipilih</p>
+            <h3 id="bc-item-desc" class="font-display font-bold text-base text-ink">Pilih produk dari tab Scan atau ketik SKU di atas</h3>
+            <p id="bc-item-price" class="text-sm font-semibold text-warmgray tabular-nums"></p>
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-xs font-semibold text-warmgray">Pilih Varian Barcode</p>
+            <div id="bc-variant-chips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-2 border-t border-beige">
+            <div>
+              <label class="text-xs text-warmgray block mb-1">Format Barcode</label>
+              <select id="bc-format-select" class="w-full px-3 py-2 rounded-xl bg-ivory border border-beige text-xs font-semibold">
+                <option value="CODE128">CODE128 (Universal / Aman)</option>
+                <option value="EAN13">EAN-13 (Khusus 13 Digit)</option>
+              </select>
+            </div>
+            <div class="flex flex-col justify-center gap-1.5 text-xs">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="bc-show-price" type="checkbox" checked class="accent-burgundy" /> Tampilkan Harga
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="bc-show-desc" type="checkbox" checked class="accent-burgundy" /> Tampilkan Deskripsi
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kartu Pratinjau Barcode (WAJIB Latar Putih Murni) -->
+        <div class="card-editorial p-5 flex flex-col justify-between gap-4">
+          <div class="bg-white rounded-2xl border border-beige p-5 flex flex-col items-center justify-center min-h-[210px] text-center">
+            <p id="bc-preview-desc" class="text-xs font-bold text-black mb-1 line-clamp-2"></p>
+            <svg id="barcode-svg" class="max-w-full"></svg>
+            <p id="bc-preview-price" class="text-sm font-extrabold text-black mt-1 tabular-nums"></p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-bc-fullscreen" class="flex-1 py-2.5 px-4 rounded-full bg-ivory border border-beige text-xs font-semibold text-ink hover:border-burgundy flex items-center justify-center gap-1.5">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Layar Penuh
+            </button>
+            <button id="btn-bc-png" class="flex-1 py-2.5 px-4 rounded-full bg-ivory border border-beige text-xs font-semibold text-ink hover:border-burgundy flex items-center justify-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Simpan PNG
+            </button>
+            <button id="btn-bc-add-queue" class="w-full py-2.5 px-4 rounded-full bg-burgundy text-cream text-xs font-semibold hover:bg-muted-red flex items-center justify-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> Tambah ke Antrean Cetak
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode 2: Antrean Cetak -->
+      <div id="bc-queue-panel" class="hidden card-editorial p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-warmgray font-semibold">Preset Kertas:</label>
+            <select id="print-preset" class="px-3 py-1.5 rounded-full bg-ivory border border-beige text-xs font-semibold">
+              <option value="a4">Grid A4 (3 Kolom)</option>
+              <option value="thermal">Thermal Roll (50 × 30 mm)</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-clear-queue" class="px-4 py-2 rounded-full bg-ivory border border-beige text-xs font-semibold text-warmgray hover:text-burgundy">Kosongkan</button>
+            <button id="btn-print-now" class="px-5 py-2 rounded-full bg-burgundy text-cream text-xs font-semibold hover:bg-muted-red flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Cetak Sekarang
+            </button>
+          </div>
+        </div>
+        <div id="queue-list" class="divide-y divide-beige"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: TERSIMPAN (FAVORIT) ==================== -->
+    <section id="view-saved" class="view-section hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-warmgray font-semibold">Daftar Cepat</p>
+          <h2 class="font-display font-bold text-xl text-ink">Produk Tersimpan</h2>
+        </div>
+        <span id="saved-count" class="text-xs text-warmgray">0 item</span>
+      </div>
+      <div id="saved-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: UPDATE MASTER (ADMIN) ==================== -->
+    <section id="view-master" class="view-section hidden space-y-5">
+      <!-- Status Database Lokal -->
+      <div class="card-editorial p-5 md:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-warmgray font-semibold">Penyimpanan Perangkat (IndexedDB)</p>
+            <h2 class="font-display font-bold text-xl text-ink">Status Data Master</h2>
+          </div>
+          <button id="btn-sync-github" class="px-5 py-2.5 rounded-full bg-ink text-cream text-xs font-semibold hover:opacity-90 flex items-center justify-center gap-2">
+            <i data-lucide="cloud-download" class="w-4 h-4"></i> Sinkron dari GitHub
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+            <p class="text-[11px] text-warmgray">Tanggal Master</p>
+            <p id="stat-date" class="font-display font-bold text-sm sm:text-base text-ink mt-0.5">-</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+            <p class="text-[11px] text-warmgray">Total SKU</p>
+            <p id="stat-sku" class="font-display font-bold text-sm sm:text-base text-burgundy tabular-nums mt-0.5">0</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-ivory border border-beige">
+            <p class="text-[11px] text-warmgray">Total Barcode</p>
+            <p id="stat-barcode" class="font-display font-bold text-sm sm:text-base text-ink tabular-nums mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- Progress Bar Sinkronisasi -->
+        <div id="sync-progress-box" class="hidden space-y-1.5">
+          <div class="flex justify-between text-xs text-warmgray">
+            <span id="sync-status-text">Memproses...</span>
+            <span id="sync-pct-text" class="tabular-nums font-semibold">0%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-beige overflow-hidden">
+            <div id="sync-bar" class="h-full bg-burgundy transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Form Upload & Commit Admin -->
+      <div class="card-editorial p-5 md:p-6 space-y-4">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-burgundy font-semibold">Panel Admin • Cloudflare Relay</p>
+          <h3 class="font-display font-bold text-lg text-ink">Upload &amp; Commit Master Baru ke GitHub</h3>
+          <p class="text-xs text-warmgray mt-1">Pilih langsung 1 file <code>master.zip</code> atau pilih sekaligus 2 file <code>productaDDMMYY.ahi</code> &amp; <code>productbDDMMYY.ahi</code> (otomatis dibungkus jadi ZIP di browser).</p>
+        </div>
+
+        <form id="admin-upload-form" class="space-y-3.5">
+          <div>
+            <label class="text-xs font-semibold text-warmgray block mb-1">File Master (.zip atau .ahi)</label>
+            <input
+              id="admin-files"
+              type="file"
+              multiple
+              accept=".zip,.ahi,.txt"
+              required
+              class="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-beige file:text-ink file:font-semibold bg-ivory border border-beige rounded-2xl p-2"
+            />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-warmgray block mb-1">Sandi Admin</label>
+            <input
+              id="admin-password"
+              type="password"
+              required
+              placeholder="Masukkan sandi admin Cloudflare Worker"
+              class="w-full px-4 py-2.5 rounded-full bg-ivory border border-beige text-sm focus:outline-none focus:border-burgundy"
+            />
+          </div>
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            <button type="submit" id="btn-commit-master" class="px-6 py-2.5 rounded-full bg-burgundy text-cream text-xs sm:text-sm font-semibold hover:bg-muted-red flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload &amp; Commit ke GitHub
+            </button>
+            <button type="button" id="btn-import-local-only" class="px-5 py-2.5 rounded-full bg-ivory border border-beige text-ink text-xs sm:text-sm font-semibold hover:border-burgundy">
+              Impor ke HP Ini Saja (Tanpa Commit)
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-cream/95 backdrop-blur-md border-t border-beige px-2 py-2 grid grid-cols-4 gap-1">
+    <button data-nav="scan" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="scan-barcode" class="w-5 h-5 mb-0.5"></i> Cari
+    </button>
+    <button data-nav="barcode" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="printer" class="w-5 h-5 mb-0.5"></i> Cetak
+    </button>
+    <button data-nav="saved" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="heart" class="w-5 h-5 mb-0.5"></i> Simpan
+    </button>
+    <button data-nav="master" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="database" class="w-5 h-5 mb-0.5"></i> Master
+    </button>
+  </nav>
+
+  <!-- Modal Kamera Scanner -->
+  <div id="scanner-modal" class="hidden fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-editorial w-full max-w-md p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-base text-ink">Arahkan ke Barcode</h3>
+        <button id="btn-close-scanner" class="w-8 h-8 rounded-full bg-beige flex items-center justify-center text-ink">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-black min-h-[260px]"></div>
+      <p class="text-[11px] text-center text-warmgray">Mendukung EAN-13, UPC, CODE128, dan barcode panjang ber-leading zero.</p>
+    </div>
+  </div>
+
+  <!-- Modal Fullscreen Barcode (Layar Putih Murni untuk Scanner Fisik) -->
+  <div id="fullscreen-modal" class="hidden fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6 text-center">
+    <button id="btn-close-fullscreen" class="absolute top-5 right-5 px-4 py-2 rounded-full bg-ink text-white text-xs font-semibold">Tutup</button>
+    <p id="fs-desc" class="text-sm font-bold text-black mb-3 max-w-md"></p>
+    <svg id="fs-barcode-svg" class="max-w-full"></svg>
+    <p id="fs-price" class="text-lg font-extrabold text-black mt-3 tabular-nums"></p>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-ink text-cream text-xs font-semibold shadow-lg"></div>
+
+  <!-- Area Khusus Cetak (@media print) -->
+  <div id="print-sheet"><div id="print-grid" class="print-grid"></div></div>
+
+  <script src="./config.js"></script>
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -5,9 +5,8 @@
   let collection = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
   let useSkuAsDefault = false;
   let scanner = null;
-  let lastCode = "";
-  let lastCodeAt = 0;
-  let lastAnyAt = 0;
+  let lastErrorCode = "";
+  let lastErrorAt = 0;
   let isBusy = false;
 
   function esc(str) {
@@ -214,20 +213,17 @@
   async function onScanDetected(decodedText) {
     const code = String(decodedText || "").trim();
     const now = Date.now();
-    // Cooldown agar 1 barang tidak ter-scan berulang kali dalam sekejap
     if (!code || isBusy) return;
-    if (code === lastCode && now - lastCodeAt < 2200) return;
-    if (now - lastAnyAt < 850) return;
+    if (code === lastErrorCode && now - lastErrorAt < 1800) return;
 
     isBusy = true;
-    lastCode = code;
-    lastCodeAt = now;
-    lastAnyAt = now;
-
     try {
       const product = await window.MasterDB.findExactProduct(code);
       if (!product) {
+        lastErrorCode = code;
+        lastErrorAt = now;
         updateModalCounter(`Tidak ditemukan di master: ${code}`, true);
+        isBusy = false;
         return;
       }
 
@@ -236,13 +232,14 @@
       const preferredCode = useSkuAsDefault ? product.sku : (product.matchedCode || code);
 
       const existingIdx = collection.findIndex((i) => i.sku === product.sku);
+      let toastMsg = "";
       if (existingIdx >= 0) {
         const existing = collection.splice(existingIdx, 1)[0];
         existing.scannedCode = product.matchedCode || code;
         existing.activeCode = preferredCode;
         existing.barcodes = barcodes;
         collection.unshift(existing);
-        updateModalCounter(`Sudah ada (diperbarui): ${product.sku} • ${product.desc}`, false);
+        toastMsg = `Diperbarui: ${product.sku}`;
       } else {
         collection.unshift({
           sku: product.sku,
@@ -253,11 +250,15 @@
           activeCode: preferredCode,
           barcodes,
         });
-        updateModalCounter(`Tersimpan: ${product.sku} • ${product.desc}`, false);
+        toastMsg = `Tersimpan: ${product.sku}`;
       }
 
       saveCollection();
       renderCollection();
+
+      // Langsung tutup kamera & tampilkan hasil tanpa tekan tombol manual
+      await closeCollectorScanner(true);
+      showToast(toastMsg);
     } catch (err) {
       updateModalCounter(`Error membaca data: ${err.message}`, true);
     } finally {
@@ -266,10 +267,12 @@
   }
 
   async function openCollectorScanner() {
+    isBusy = false;
+    lastErrorCode = "";
+    lastErrorAt = 0;
+
     $("bc-scanner-modal").classList.remove("hidden");
-    updateModalCounter("Arahkan kamera ke barcode barang satu per satu...", false);
-    lastCode = "";
-    lastCodeAt = 0;
+    updateModalCounter("Arahkan kamera ke barcode barang...", false);
 
     try {
       scanner = new Html5Qrcode("bc-qr-reader", {
@@ -282,11 +285,11 @@
       );
     } catch (_) {
       showToast("Gagal membuka kamera. Pastikan izin kamera aktif.");
-      await closeCollectorScanner();
+      await closeCollectorScanner(false);
     }
   }
 
-  async function closeCollectorScanner() {
+  async function closeCollectorScanner(scrollToResult = false) {
     if (scanner) {
       try {
         await scanner.stop();
@@ -295,7 +298,7 @@
       scanner = null;
     }
     $("bc-scanner-modal").classList.add("hidden");
-    if (collection.length) {
+    if (scrollToResult && collection.length) {
       $("bc-scan-collection").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
@@ -335,10 +338,12 @@
   }
 
   function init() {
+    // Sembunyikan tombol manual "Selesai & Tampilkan Barcode" agar modal lebih ringkas
+    $("btn-finish-bc-scanner")?.classList.add("hidden");
+
     $("btn-bc-scan")?.addEventListener("click", openCollectorScanner);
     $("btn-bc-col-scan-more")?.addEventListener("click", openCollectorScanner);
-    $("btn-close-bc-scanner")?.addEventListener("click", closeCollectorScanner);
-    $("btn-finish-bc-scanner")?.addEventListener("click", closeCollectorScanner);
+    $("btn-close-bc-scanner")?.addEventListener("click", () => closeCollectorScanner(false));
 
     $("btn-bc-col-mode")?.addEventListener("click", () => {
       useSkuAsDefault = !useSkuAsDefault;
@@ -358,7 +363,6 @@
       showToast("Koleksi scan dibersihkan.");
     });
 
-    // Ikuti perubahan opsi format/harga/deskripsi tanpa menimpa handler app.js
     $("bc-format-select")?.addEventListener("change", renderCollection);
     $("bc-show-price")?.addEventListener("change", renderCollection);
     $("bc-show-desc")?.addEventListener("change", renderCollection);

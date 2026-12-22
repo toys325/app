@@ -39,6 +39,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 
   <style>
     body {
@@ -105,6 +106,7 @@
       <nav class="hidden md:flex items-center gap-1 bg-beige/70 p-1 rounded-full">
         <button data-nav="scan" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Scan &amp; Cari</button>
         <button data-nav="barcode" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Cetak Barcode</button>
+        <button data-nav="count" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Count</button>
         <button data-nav="saved" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Tersimpan</button>
         <button data-nav="master" class="nav-btn px-4 py-1.5 rounded-full text-sm font-medium transition">Update Master</button>
       </nav>
@@ -396,6 +398,9 @@
       </div>
     </section>
 
+    <!-- ==================== VIEW: COUNT BARANG ==================== -->
+    <section id="view-count" class="view-section hidden space-y-5"></section>
+
     <!-- ==================== VIEW 3: TERSIMPAN (FAVORIT) ==================== -->
     <section id="view-saved" class="view-section hidden space-y-4">
       <div class="flex items-center justify-between">
@@ -493,12 +498,15 @@
   </main>
 
   <!-- Mobile Bottom Navigation -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-cream/95 backdrop-blur-md border-t border-beige px-2 py-2 grid grid-cols-4 gap-1">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-cream/95 backdrop-blur-md border-t border-beige px-1.5 py-2 grid grid-cols-5 gap-1">
     <button data-nav="scan" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
       <i data-lucide="scan-barcode" class="w-5 h-5 mb-0.5"></i> Cari
     </button>
     <button data-nav="barcode" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
       <i data-lucide="printer" class="w-5 h-5 mb-0.5"></i> Cetak
+    </button>
+    <button data-nav="count" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="clipboard-list" class="w-5 h-5 mb-0.5"></i> Count
     </button>
     <button data-nav="saved" class="mob-nav flex flex-col items-center py-1 rounded-xl text-[11px] font-medium">
       <i data-lucide="heart" class="w-5 h-5 mb-0.5"></i> Simpan
@@ -565,5 +573,6 @@
   </div>
 
   <script src="./barcode-scan.js"></script>
+  <script src="./count.js"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
 
   const DEFAULT_SETTINGS = {
     scanMode: "fast",          // "fast" (+1 otomatis) | "qty" (input manual)
+    autoCloseFastScan: true,   // Tutup kamera otomatis setelah scan berhasil
     cooldownMs: 1500,          // Jeda scan kode sama pada mode cepat
     enableLocation: true,      // Kolom lokasi opsional
     allowUnknown: true,        // Izinkan catat barcode tidak terdaftar
@@ -372,6 +373,15 @@
             </div>
 
             <div class="space-y-2.5 pt-2 border-t border-beige">
+            
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span>
+                  <strong class="block text-ink">Tutup Kamera Setelah Scan</strong>
+                  <span class="text-[11px] text-warmgray">Otomatis tutup panel pada Mode Cepat (+1) agar tidak salah scan</span>
+                </span>
+                <input id="set-auto-close" type="checkbox" class="w-4 h-4 accent-burgundy" />
+              </label>
+              
               <label class="flex items-center justify-between gap-3 cursor-pointer">
                 <span>
                   <strong class="block text-ink">Aktifkan Kolom Lokasi / Rak</strong>
@@ -604,7 +614,12 @@
       const newQty = commitItemQty(payload, 1, "add");
       const info = `${payload.sku} (${payload.isUnknown ? "Tidak Terdaftar" : payload.desc}) → Qty: ${newQty}`;
       if (fromCamera) {
-        setScanFeedback(info, false);
+        if (settings.autoCloseFastScan) {
+          await closeScanner();
+          showToast(`${payload.sku} → Qty: ${newQty}`);
+        } else {
+          setScanFeedback(info, false);
+        }
       } else {
         showToast(`${payload.sku} → Qty: ${newQty}`);
       }
@@ -723,11 +738,12 @@
     isProcessing = false;
 
     const isFast = settings.scanMode === "fast";
+    const stayOpen = isFast && !settings.autoCloseFastScan;
     $("cnt-scan-title").textContent = isFast ? "Scan Count Cepat (+1)" : "Scan untuk Input Qty";
-    $("cnt-done-scanner").textContent = isFast ? "Selesai Scan" : "Batal";
+    $("cnt-done-scanner").textContent = stayOpen ? "Selesai Scan" : "Batal";
     updateScanModalStats();
     setScanFeedback(
-      isFast ? "Arahkan kamera, setiap scan otomatis +1..." : "Arahkan kamera ke barcode barang...",
+      stayOpen ? "Arahkan kamera, setiap scan otomatis +1..." : "Arahkan kamera ke barcode barang...",
       false
     );
     $("cnt-scanner-modal").classList.remove("hidden");
@@ -1124,6 +1140,7 @@
     $("set-exp-price").checked = settings.exportIncludePrice;
     $("set-exp-time").checked = settings.exportIncludeTime;
     $("cnt-settings-modal").classList.remove("hidden");
+    $("set-auto-close").checked = settings.autoCloseFastScan;
   }
 
   function saveSettingsFromModal() {
@@ -1138,6 +1155,7 @@
       soundEnabled: $("set-sound").checked,
       exportIncludePrice: $("set-exp-price").checked,
       exportIncludeTime: $("set-exp-time").checked,
+      autoCloseFastScan: $("set-auto-close").checked,
     };
     saveSettings();
     applySettingsToUI();

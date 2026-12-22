@@ -1,10 +1,12 @@
-const CACHE_NAME = "katalog-master-v4";
+const CACHE_NAME = "katalog-master-v5";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./config.js",
   "./db.js",
   "./app.js",
+  "./barcode-scan.js",
+  "./count.js",
   "./manifest.json",
   "./icon.svg"
 ];
